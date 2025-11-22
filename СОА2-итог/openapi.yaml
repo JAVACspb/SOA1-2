@@ -1,0 +1,523 @@
+openapi: 3.0.3
+info:
+  title: LabWork Management API
+  description: |
+    API для управления коллекцией лабораторных работ (LabWork).
+    
+    ## Первый сервис - Управление коллекцией LabWork
+    Предоставляет базовые CRUD операции и специальные операции для работы с лабораторными работами.
+    
+    ## Второй сервис - Дополнительные операции
+    Предоставляет расширенные операции для работы с дисциплинами и лабораторными работами.
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: http://localhost:8080
+    description: Локальный сервер разработки
+  - url: https://helios.se.ifmo.ru
+    description: Сервер Helios
+
+tags:
+  - name: LabWorks
+    description: Операции управления коллекцией лабораторных работ
+  - name: Special Operations
+    description: Специальные операции над коллекцией
+  - name: Bars Service
+    description: Дополнительные операции второго сервиса
+
+paths:
+  /labworks:
+    get:
+      tags:
+        - LabWorks
+      summary: Получить массив лабораторных работ
+      description: |
+        Возвращает массив всех лабораторных работ с поддержкой:
+        - Сортировки по любому полю (sortBy=fieldName, order=asc|desc)
+        - Фильтрации по любому полю (fieldName=value)
+        - Постраничного вывода (page=number, size=number)
+      operationId: getLabWorks
+      parameters:
+        - name: sortBy
+          in: query
+          description: Поле для сортировки (id, name, minimalPoint, difficulty, creationDate, discipline.name, coordinates.x, coordinates.y)
+          schema:
+            type: string
+        - name: order
+          in: query
+          description: Порядок сортировки (asc или desc)
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: page
+          in: query
+          description: Номер страницы (начиная с 1)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          description: Размер страницы
+          schema:
+            type: integer
+            minimum: 1
+            default: 10
+        - name: id
+          in: query
+          description: Фильтр по ID
+          schema:
+            type: integer
+        - name: name
+          in: query
+          description: Фильтр по имени
+          schema:
+            type: string
+        - name: minimalPoint
+          in: query
+          description: Фильтр по минимальному баллу
+          schema:
+            type: number
+            format: double
+        - name: difficulty
+          in: query
+          description: Фильтр по сложности
+          schema:
+            $ref: '#/components/schemas/Difficulty'
+        - name: disciplineName
+          in: query
+          description: Фильтр по названию дисциплины
+          schema:
+            type: string
+        - name: x
+          in: query
+          description: Фильтр по координате X
+          schema:
+            type: number
+            format: double
+        - name: y
+          in: query
+          description: Фильтр по координате Y
+          schema:
+            type: number
+            format: double
+      responses:
+        '200':
+          description: Успешное получение списка
+          content:
+            application/xml:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabWork'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    post:
+      tags:
+        - LabWorks
+      summary: Добавить новую лабораторную работу
+      description: Создает новую лабораторную работу. ID и creationDate генерируются автоматически.
+      operationId: createLabWork
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/LabWorkInput'
+      responses:
+        '201':
+          description: Лабораторная работа успешно создана
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/LabWork'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /labworks/{id}:
+    get:
+      tags:
+        - LabWorks
+      summary: Получить лабораторную работу по ID
+      description: Возвращает лабораторную работу с указанным ID
+      operationId: getLabWorkById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID лабораторной работы
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Лабораторная работа найдена
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/LabWork'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    
+    put:
+      tags:
+        - LabWorks
+      summary: Обновить лабораторную работу
+      description: Обновляет существующую лабораторную работу по ID
+      operationId: updateLabWork
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID лабораторной работы
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema:
+              $ref: '#/components/schemas/LabWorkInput'
+      responses:
+        '200':
+          description: Лабораторная работа успешно обновлена
+          content:
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/LabWork'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    
+    delete:
+      tags:
+        - LabWorks
+      summary: Удалить лабораторную работу
+      description: Удаляет лабораторную работу по ID
+      operationId: deleteLabWork
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID лабораторной работы
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Лабораторная работа успешно удалена
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /labworks/sum/minimal-point:
+    get:
+      tags:
+        - Special Operations
+      summary: Рассчитать сумму значений minimalPoint
+      description: Возвращает сумму значений поля minimalPoint для всех объектов в коллекции
+      operationId: sumMinimalPoints
+      responses:
+        '200':
+          description: Успешный расчет суммы
+          content:
+            application/xml:
+              schema:
+                type: object
+                properties:
+                  sum:
+                    type: number
+                    format: double
+                    description: Сумма всех значений minimalPoint
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /labworks/count/difficulty/{difficulty}:
+    get:
+      tags:
+        - Special Operations
+      summary: Количество объектов с меньшей сложностью
+      description: |
+        Возвращает количество объектов, значение поля difficulty которых меньше заданного.
+        Порядок сложности: VERY_EASY < EASY < TERRIBLE
+      operationId: countByDifficulty
+      parameters:
+        - name: difficulty
+          in: path
+          required: true
+          description: Уровень сложности для сравнения
+          schema:
+            $ref: '#/components/schemas/Difficulty'
+      responses:
+        '200':
+          description: Успешный подсчет
+          content:
+            application/xml:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: Количество объектов с меньшей сложностью
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /labworks/unique/disciplines:
+    get:
+      tags:
+        - Special Operations
+      summary: Получить уникальные значения discipline
+      description: Возвращает массив уникальных значений поля discipline по всем объектам коллекции
+      operationId: getUniqueDisciplines
+      responses:
+        '200':
+          description: Успешное получение уникальных дисциплин
+          content:
+            application/xml:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Discipline'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /bars/discipline/{discipline-id}/labwork/{labwork-id}/remove:
+    delete:
+      tags:
+        - Bars Service
+      summary: Удалить лабораторную работу из программы дисциплины
+      description: |
+        Удаляет лабораторную работу из программы указанной дисциплины.
+        Эта операция вызывает API первого сервиса для выполнения удаления.
+      operationId: removeLabWorkFromDiscipline
+      parameters:
+        - name: discipline-id
+          in: path
+          required: true
+          description: ID дисциплины
+          schema:
+            type: string
+        - name: labwork-id
+          in: path
+          required: true
+          description: ID лабораторной работы
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Лабораторная работа успешно удалена из программы дисциплины
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /bars/discipline/{discipline-id}/make-hardcore:
+    post:
+      tags:
+        - Bars Service
+      summary: Добавить 10 самых сложных лабораторных работ
+      description: |
+        Добавляет в программу указанной дисциплины 10 самых сложных лабораторных работ.
+        Сложность определяется по полю difficulty (TERRIBLE > EASY > VERY_EASY) и minimalPoint.
+        Эта операция вызывает API первого сервиса для получения и обработки данных.
+      operationId: makeDisciplineHardcore
+      parameters:
+        - name: discipline-id
+          in: path
+          required: true
+          description: ID дисциплины
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 10 самых сложных лабораторных работ успешно добавлены в программу дисциплины
+          content:
+            application/xml:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  addedLabWorks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LabWork'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    LabWork:
+      type: object
+      required:
+        - id
+        - name
+        - coordinates
+        - creationDate
+        - minimalPoint
+        - difficulty
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор (генерируется автоматически, > 0)
+          minimum: 1
+        name:
+          type: string
+          description: Название лабораторной работы (не может быть null или пустым)
+          minLength: 1
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        creationDate:
+          type: string
+          format: date
+          description: Дата создания (генерируется автоматически)
+        minimalPoint:
+          type: number
+          format: double
+          description: Минимальный балл (должен быть > 0)
+          minimum: 0
+          exclusiveMinimum: true
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        discipline:
+          $ref: '#/components/schemas/Discipline'
+          nullable: true
+      xml:
+        name: labWork
+
+    LabWorkInput:
+      type: object
+      required:
+        - name
+        - coordinates
+        - minimalPoint
+        - difficulty
+      properties:
+        name:
+          type: string
+          description: Название лабораторной работы (не может быть null или пустым)
+          minLength: 1
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        minimalPoint:
+          type: number
+          format: double
+          description: Минимальный балл (должен быть > 0)
+          minimum: 0
+          exclusiveMinimum: true
+        difficulty:
+          $ref: '#/components/schemas/Difficulty'
+        discipline:
+          $ref: '#/components/schemas/Discipline'
+          nullable: true
+      xml:
+        name: labWork
+
+    Coordinates:
+      type: object
+      required:
+        - x
+        - y
+      properties:
+        x:
+          type: number
+          format: double
+          description: Координата X
+        y:
+          type: number
+          format: double
+          description: Координата Y
+      xml:
+        name: coordinates
+
+    Discipline:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Название дисциплины (не может быть null или пустым)
+          minLength: 1
+        selfStudyHours:
+          type: integer
+          format: int64
+          description: Количество часов самостоятельной работы (может быть null)
+          nullable: true
+      xml:
+        name: discipline
+
+    Difficulty:
+      type: string
+      enum:
+        - VERY_EASY
+        - EASY
+        - TERRIBLE
+      description: Уровень сложности лабораторной работы
+      xml:
+        name: difficulty
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос. Данные нарушают ограничения целостности.
+      content:
+        application/xml:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/xml:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/xml:
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+
+
